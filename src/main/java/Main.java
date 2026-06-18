@@ -6,27 +6,57 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
-            if (input.equals("exit") || input.startsWith("exit ")) {
+            if (input.trim().isEmpty()) {
+                continue;
+            }
+            String[] parts = input.trim().split("\\s+");
+            String command = parts[0];
+
+            if (command.equals("exit")) {
                 System.exit(0);
-            } else if (input.equals("echo")) {
-                System.out.println();
-            } else if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
-            } else if (input.equals("type") || input.startsWith("type ")) {
-                String arg = input.equals("type") ? "" : input.substring(5).trim();
-                java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type");
-                if (builtins.contains(arg)) {
-                    System.out.println(arg + " is a shell builtin");
+            } else if (command.equals("echo")) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i < parts.length; i++) {
+                    if (i > 1) sb.append(" ");
+                    sb.append(parts[i]);
+                }
+                System.out.println(sb.toString());
+            } else if (command.equals("type")) {
+                if (parts.length < 2) {
+                    System.out.println("type: missing operand");
                 } else {
-                    String path = getPath(arg);
-                    if (path != null) {
-                        System.out.println(arg + " is " + path);
+                    String arg = parts[1];
+                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type");
+                    if (builtins.contains(arg)) {
+                        System.out.println(arg + " is a shell builtin");
                     } else {
-                        System.out.println(arg + ": not found");
+                        String path = getPath(arg);
+                        if (path != null) {
+                            System.out.println(arg + " is " + path);
+                        } else {
+                            System.out.println(arg + ": not found");
+                        }
                     }
                 }
             } else {
-                System.out.println(input + ": command not found");
+                String path = getPath(command);
+                if (path != null) {
+                    try {
+                        java.util.List<String> commandList = new java.util.ArrayList<>();
+                        commandList.add(path);
+                        for (int i = 1; i < parts.length; i++) {
+                            commandList.add(parts[i]);
+                        }
+                        ProcessBuilder pb = new ProcessBuilder(commandList);
+                        pb.inheritIO();
+                        Process process = pb.start();
+                        process.waitFor();
+                    } catch (Exception e) {
+                        System.out.println(command + ": command not found");
+                    }
+                } else {
+                    System.out.println(command + ": command not found");
+                }
             }
         }
     }
