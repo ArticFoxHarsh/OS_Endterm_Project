@@ -18,11 +18,31 @@ public class Main {
                 if (builtins.contains(arg)) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
-                    System.out.println(arg + ": not found");
+                    String path = getPath(arg);
+                    if (path != null) {
+                        System.out.println(arg + " is " + path);
+                    } else {
+                        System.out.println(arg + ": not found");
+                    }
                 }
             } else {
                 System.out.println(input + ": command not found");
             }
         }
+    }
+
+    private static String getPath(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null) {
+            return null;
+        }
+        String[] directories = pathEnv.split(java.io.File.pathSeparator);
+        for (String directory : directories) {
+            java.io.File file = new java.io.File(directory, command);
+            if (file.exists() && file.isFile() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+        }
+        return null;
     }
 }
