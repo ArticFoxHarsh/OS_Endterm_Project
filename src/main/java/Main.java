@@ -43,7 +43,7 @@ public class Main {
                 if (path != null) {
                     try {
                         java.util.List<String> commandList = new java.util.ArrayList<>();
-                        commandList.add(path);
+                        commandList.add(command);
                         for (int i = 1; i < parts.length; i++) {
                             commandList.add(parts[i]);
                         }
