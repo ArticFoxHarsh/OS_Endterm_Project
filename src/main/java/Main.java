@@ -6,6 +6,9 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
+            if (input.equals("exit") || input.startsWith("exit ")) {
+                System.exit(0);
+            }
             System.out.println(input + ": command not found");
         }
     }
