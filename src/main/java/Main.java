@@ -8,8 +8,13 @@ public class Main {
             String input = scanner.nextLine();
             if (input.equals("exit") || input.startsWith("exit ")) {
                 System.exit(0);
+            } else if (input.equals("echo")) {
+                System.out.println();
+            } else if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+            } else {
+                System.out.println(input + ": command not found");
             }
-            System.out.println(input + ": command not found");
         }
     }
 }
