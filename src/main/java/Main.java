@@ -7,10 +7,11 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
-            if (input.trim().isEmpty()) {
+            java.util.List<String> argsList = parseCommandLine(input);
+            if (argsList.isEmpty()) {
                 continue;
             }
-            String[] parts = input.trim().split("\\s+");
+            String[] parts = argsList.toArray(new String[0]);
             String command = parts[0];
 
             if (command.equals("exit")) {
@@ -85,6 +86,42 @@ public class Main {
                 }
             }
         }
+    }
+
+    private static java.util.List<String> parseCommandLine(String input) {
+        java.util.List<String> args = new java.util.ArrayList<>();
+        StringBuilder currentArg = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean argStarted = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false;
+                } else {
+                    currentArg.append(c);
+                }
+            } else {
+                if (c == '\'') {
+                    inSingleQuotes = true;
+                    argStarted = true;
+                } else if (Character.isWhitespace(c)) {
+                    if (argStarted) {
+                        args.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        argStarted = false;
+                    }
+                } else {
+                    currentArg.append(c);
+                    argStarted = true;
+                }
+            }
+        }
+        if (argStarted) {
+            args.add(currentArg.toString());
+        }
+        return args;
     }
 
     private static String getPath(String command) {
