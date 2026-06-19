@@ -11,78 +11,176 @@ public class Main {
             if (argsList.isEmpty()) {
                 continue;
             }
+
+            // Parse Redirection Operators
+            String redirectFile = null;
+            boolean appendRedirect = false;
+            boolean redirectStderr = false;
+            boolean redirectStdout = false;
+
+            int redirectIndex = -1;
+            for (int i = 0; i < argsList.size(); i++) {
+                String arg = argsList.get(i);
+                if (arg.equals(">") || arg.equals("1>")) {
+                    redirectIndex = i;
+                    redirectStdout = true;
+                    appendRedirect = false;
+                    break;
+                } else if (arg.equals(">>") || arg.equals("1>>")) {
+                    redirectIndex = i;
+                    redirectStdout = true;
+                    appendRedirect = true;
+                    break;
+                } else if (arg.equals("2>")) {
+                    redirectIndex = i;
+                    redirectStderr = true;
+                    appendRedirect = false;
+                    break;
+                } else if (arg.equals("2>>")) {
+                    redirectIndex = i;
+                    redirectStderr = true;
+                    appendRedirect = true;
+                    break;
+                }
+            }
+
+            if (redirectIndex != -1 && redirectIndex + 1 < argsList.size()) {
+                redirectFile = argsList.get(redirectIndex + 1);
+                argsList.remove(redirectIndex + 1);
+                argsList.remove(redirectIndex);
+            }
+
             String[] parts = argsList.toArray(new String[0]);
             String command = parts[0];
 
-            if (command.equals("exit")) {
-                System.exit(0);
-            } else if (command.equals("echo")) {
-                StringBuilder sb = new StringBuilder();
-                for (int i = 1; i < parts.length; i++) {
-                    if (i > 1) sb.append(" ");
-                    sb.append(parts[i]);
-                }
-                System.out.println(sb.toString());
-            } else if (command.equals("pwd")) {
-                System.out.println(currentDir);
-            } else if (command.equals("cd")) {
-                String targetDir = parts.length > 1 ? parts[1] : "~";
-                if (targetDir.startsWith("~")) {
-                    String home = System.getenv("HOME");
-                    if (home == null) {
-                        home = System.getProperty("user.home");
+            java.io.PrintStream originalOut = System.out;
+            try {
+                if (redirectStdout && redirectFile != null) {
+                    java.io.File file = new java.io.File(redirectFile);
+                    if (!file.isAbsolute()) {
+                        file = new java.io.File(currentDir, redirectFile);
                     }
-                    targetDir = home + targetDir.substring(1);
+                    java.io.File parent = file.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    java.io.PrintStream fileOut = new java.io.PrintStream(new java.io.FileOutputStream(file, appendRedirect));
+                    System.setOut(fileOut);
                 }
-                java.io.File file = new java.io.File(targetDir);
-                if (!file.isAbsolute()) {
-                    file = new java.io.File(currentDir, targetDir);
-                }
-                try {
-                    if (file.exists() && file.isDirectory()) {
-                        currentDir = file.getCanonicalPath();
-                    } else {
+
+                if (command.equals("exit")) {
+                    System.exit(0);
+                } else if (command.equals("echo")) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 1; i < parts.length; i++) {
+                        if (i > 1) sb.append(" ");
+                        sb.append(parts[i]);
+                    }
+                    System.out.println(sb.toString());
+                } else if (command.equals("pwd")) {
+                    System.out.println(currentDir);
+                } else if (command.equals("cd")) {
+                    String targetDir = parts.length > 1 ? parts[1] : "~";
+                    if (targetDir.startsWith("~")) {
+                        String home = System.getenv("HOME");
+                        if (home == null) {
+                            home = System.getProperty("user.home");
+                        }
+                        targetDir = home + targetDir.substring(1);
+                    }
+                    java.io.File file = new java.io.File(targetDir);
+                    if (!file.isAbsolute()) {
+                        file = new java.io.File(currentDir, targetDir);
+                    }
+                    try {
+                        if (file.exists() && file.isDirectory()) {
+                            currentDir = file.getCanonicalPath();
+                        } else {
+                            System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
+                        }
+                    } catch (Exception e) {
                         System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
                     }
-                } catch (Exception e) {
-                    System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
-                }
-            } else if (command.equals("type")) {
-                if (parts.length < 2) {
-                    System.out.println("type: missing operand");
-                } else {
-                    String arg = parts[1];
-                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd");
-                    if (builtins.contains(arg)) {
-                        System.out.println(arg + " is a shell builtin");
+                } else if (command.equals("type")) {
+                    if (parts.length < 2) {
+                        System.out.println("type: missing operand");
                     } else {
-                        String path = getPath(arg);
-                        if (path != null) {
-                            System.out.println(arg + " is " + path);
+                        String arg = parts[1];
+                        java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd");
+                        if (builtins.contains(arg)) {
+                            System.out.println(arg + " is a shell builtin");
                         } else {
-                            System.out.println(arg + ": not found");
+                            String path = getPath(arg);
+                            if (path != null) {
+                                System.out.println(arg + " is " + path);
+                            } else {
+                                System.out.println(arg + ": not found");
+                            }
                         }
                     }
-                }
-            } else {
-                String path = getPath(command);
-                if (path != null) {
-                    try {
-                        java.util.List<String> commandList = new java.util.ArrayList<>();
-                        commandList.add(command);
-                        for (int i = 1; i < parts.length; i++) {
-                            commandList.add(parts[i]);
+                } else {
+                    String path = getPath(command);
+                    if (path != null) {
+                        try {
+                            java.util.List<String> commandList = new java.util.ArrayList<>();
+                            commandList.add(command);
+                            for (int i = 1; i < parts.length; i++) {
+                                commandList.add(parts[i]);
+                            }
+                            ProcessBuilder pb = new ProcessBuilder(commandList);
+                            pb.directory(new java.io.File(currentDir));
+
+                            if (redirectStdout && redirectFile != null) {
+                                java.io.File file = new java.io.File(redirectFile);
+                                if (!file.isAbsolute()) {
+                                    file = new java.io.File(currentDir, redirectFile);
+                                }
+                                java.io.File parent = file.getParentFile();
+                                if (parent != null && !parent.exists()) {
+                                    parent.mkdirs();
+                                }
+                                if (appendRedirect) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectOutput(file);
+                                }
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            if (redirectStderr && redirectFile != null) {
+                                java.io.File file = new java.io.File(redirectFile);
+                                if (!file.isAbsolute()) {
+                                    file = new java.io.File(currentDir, redirectFile);
+                                }
+                                java.io.File parent = file.getParentFile();
+                                if (parent != null && !parent.exists()) {
+                                    parent.mkdirs();
+                                }
+                                if (appendRedirect) {
+                                    pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectError(file);
+                                }
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+                            Process process = pb.start();
+                            process.waitFor();
+                        } catch (Exception e) {
+                            System.out.println(command + ": command not found");
                         }
-                        ProcessBuilder pb = new ProcessBuilder(commandList);
-                        pb.directory(new java.io.File(currentDir));
-                        pb.inheritIO();
-                        Process process = pb.start();
-                        process.waitFor();
-                    } catch (Exception e) {
+                    } else {
                         System.out.println(command + ": command not found");
                     }
-                } else {
-                    System.out.println(command + ": command not found");
+                }
+            } finally {
+                if (System.out != originalOut) {
+                    System.out.close();
+                    System.setOut(originalOut);
                 }
             }
         }
