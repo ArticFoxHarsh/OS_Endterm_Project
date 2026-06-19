@@ -21,12 +21,14 @@ public class Main {
                     sb.append(parts[i]);
                 }
                 System.out.println(sb.toString());
+            } else if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
             } else if (command.equals("type")) {
                 if (parts.length < 2) {
                     System.out.println("type: missing operand");
                 } else {
                     String arg = parts[1];
-                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type");
+                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd");
                     if (builtins.contains(arg)) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
