@@ -92,6 +92,7 @@ public class Main {
         java.util.List<String> args = new java.util.ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
         boolean argStarted = false;
 
         for (int i = 0; i < input.length(); i++) {
@@ -102,9 +103,18 @@ public class Main {
                 } else {
                     currentArg.append(c);
                 }
+            } else if (inDoubleQuotes) {
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                } else {
+                    currentArg.append(c);
+                }
             } else {
                 if (c == '\'') {
                     inSingleQuotes = true;
+                    argStarted = true;
+                } else if (c == '"') {
+                    inDoubleQuotes = true;
                     argStarted = true;
                 } else if (Character.isWhitespace(c)) {
                     if (argStarted) {
