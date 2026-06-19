@@ -3,6 +3,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        String currentDir = System.getProperty("user.dir");
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
@@ -22,13 +23,35 @@ public class Main {
                 }
                 System.out.println(sb.toString());
             } else if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDir);
+            } else if (command.equals("cd")) {
+                String targetDir = parts.length > 1 ? parts[1] : "~";
+                if (targetDir.startsWith("~")) {
+                    String home = System.getenv("HOME");
+                    if (home == null) {
+                        home = System.getProperty("user.home");
+                    }
+                    targetDir = home + targetDir.substring(1);
+                }
+                java.io.File file = new java.io.File(targetDir);
+                if (!file.isAbsolute()) {
+                    file = new java.io.File(currentDir, targetDir);
+                }
+                try {
+                    if (file.exists() && file.isDirectory()) {
+                        currentDir = file.getCanonicalPath();
+                    } else {
+                        System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
+                    }
+                } catch (Exception e) {
+                    System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
+                }
             } else if (command.equals("type")) {
                 if (parts.length < 2) {
                     System.out.println("type: missing operand");
                 } else {
                     String arg = parts[1];
-                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd");
+                    java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd");
                     if (builtins.contains(arg)) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
@@ -50,6 +73,7 @@ public class Main {
                             commandList.add(parts[i]);
                         }
                         ProcessBuilder pb = new ProcessBuilder(commandList);
+                        pb.directory(new java.io.File(currentDir));
                         pb.inheritIO();
                         Process process = pb.start();
                         process.waitFor();
