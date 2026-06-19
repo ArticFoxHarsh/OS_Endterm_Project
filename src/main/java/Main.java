@@ -54,6 +54,7 @@ public class Main {
             String command = parts[0];
 
             java.io.PrintStream originalOut = System.out;
+            java.io.PrintStream originalErr = System.err;
             try {
                 if (redirectStdout && redirectFile != null) {
                     java.io.File file = new java.io.File(redirectFile);
@@ -66,6 +67,18 @@ public class Main {
                     }
                     java.io.PrintStream fileOut = new java.io.PrintStream(new java.io.FileOutputStream(file, appendRedirect));
                     System.setOut(fileOut);
+                }
+                if (redirectStderr && redirectFile != null) {
+                    java.io.File file = new java.io.File(redirectFile);
+                    if (!file.isAbsolute()) {
+                        file = new java.io.File(currentDir, redirectFile);
+                    }
+                    java.io.File parent = file.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    java.io.PrintStream fileErr = new java.io.PrintStream(new java.io.FileOutputStream(file, appendRedirect));
+                    System.setErr(fileErr);
                 }
 
                 if (command.equals("exit")) {
@@ -96,14 +109,14 @@ public class Main {
                         if (file.exists() && file.isDirectory()) {
                             currentDir = file.getCanonicalPath();
                         } else {
-                            System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
+                            System.err.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
                         }
                     } catch (Exception e) {
-                        System.out.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
+                        System.err.println("cd: " + (parts.length > 1 ? parts[1] : "~") + ": No such file or directory");
                     }
                 } else if (command.equals("type")) {
                     if (parts.length < 2) {
-                        System.out.println("type: missing operand");
+                        System.err.println("type: missing operand");
                     } else {
                         String arg = parts[1];
                         java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd");
@@ -171,16 +184,20 @@ public class Main {
                             Process process = pb.start();
                             process.waitFor();
                         } catch (Exception e) {
-                            System.out.println(command + ": command not found");
+                            System.err.println(command + ": command not found");
                         }
                     } else {
-                        System.out.println(command + ": command not found");
+                        System.err.println(command + ": command not found");
                     }
                 }
             } finally {
                 if (System.out != originalOut) {
                     System.out.close();
                     System.setOut(originalOut);
+                }
+                if (System.err != originalErr) {
+                    System.err.close();
+                    System.setErr(originalErr);
                 }
             }
         }
