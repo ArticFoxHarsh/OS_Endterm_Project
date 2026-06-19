@@ -110,7 +110,13 @@ public class Main {
                     currentArg.append(c);
                 }
             } else {
-                if (c == '\'') {
+                if (c == '\\') {
+                    if (i + 1 < input.length()) {
+                        currentArg.append(input.charAt(i + 1));
+                        i++;
+                        argStarted = true;
+                    }
+                } else if (c == '\'') {
                     inSingleQuotes = true;
                     argStarted = true;
                 } else if (c == '"') {
