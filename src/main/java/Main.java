@@ -18,6 +18,18 @@ public class Main {
         }
     }
 
+    static class PipelineCommand {
+        java.util.List<String> args;
+        String redirectFile = null;
+        boolean appendRedirect = false;
+        boolean redirectStderr = false;
+        boolean redirectStdout = false;
+
+        PipelineCommand(java.util.List<String> args) {
+            this.args = args;
+        }
+    }
+
     private static java.util.List<BackgroundJob> jobsList = new java.util.ArrayList<>();
 
     private static void reapJobs(boolean printAll) {
@@ -93,96 +105,89 @@ public class Main {
             // Check for Pipeline
             int pipeIndex = argsList.indexOf("|");
             if (pipeIndex != -1) {
-                java.util.List<String> cmd1Args = new java.util.ArrayList<>(argsList.subList(0, pipeIndex));
-                java.util.List<String> cmd2Args = new java.util.ArrayList<>(argsList.subList(pipeIndex + 1, argsList.size()));
+                java.util.List<java.util.List<String>> commandsArgs = new java.util.ArrayList<>();
+                java.util.List<String> currentCmdArgs = new java.util.ArrayList<>();
+                for (String arg : argsList) {
+                    if (arg.equals("|")) {
+                        commandsArgs.add(currentCmdArgs);
+                        currentCmdArgs = new java.util.ArrayList<>();
+                    } else {
+                        currentCmdArgs.add(arg);
+                    }
+                }
+                commandsArgs.add(currentCmdArgs);
 
-                String redirectFile1 = null;
-                boolean appendRedirect1 = false;
-                boolean redirectStderr1 = false;
-                boolean redirectStdout1 = false;
-                int redirectIndex1 = -1;
-                for (int i = 0; i < cmd1Args.size(); i++) {
-                    String arg = cmd1Args.get(i);
-                    if (arg.equals(">") || arg.equals("1>")) {
-                        redirectIndex1 = i;
-                        redirectStdout1 = true;
-                        appendRedirect1 = false;
-                        break;
-                    } else if (arg.equals(">>") || arg.equals("1>>")) {
-                        redirectIndex1 = i;
-                        redirectStdout1 = true;
-                        appendRedirect1 = true;
-                        break;
-                    } else if (arg.equals("2>")) {
-                        redirectIndex1 = i;
-                        redirectStderr1 = true;
-                        appendRedirect1 = false;
-                        break;
-                    } else if (arg.equals("2>>")) {
-                        redirectIndex1 = i;
-                        redirectStderr1 = true;
-                        appendRedirect1 = true;
+                boolean hasEmptyCommand = false;
+                for (java.util.List<String> cmdArgs : commandsArgs) {
+                    if (cmdArgs.isEmpty()) {
+                        hasEmptyCommand = true;
                         break;
                     }
                 }
-                if (redirectIndex1 != -1 && redirectIndex1 + 1 < cmd1Args.size()) {
-                    redirectFile1 = cmd1Args.get(redirectIndex1 + 1);
-                    cmd1Args.remove(redirectIndex1 + 1);
-                    cmd1Args.remove(redirectIndex1);
-                }
-
-                String redirectFile2 = null;
-                boolean appendRedirect2 = false;
-                boolean redirectStderr2 = false;
-                boolean redirectStdout2 = false;
-                int redirectIndex2 = -1;
-                for (int i = 0; i < cmd2Args.size(); i++) {
-                    String arg = cmd2Args.get(i);
-                    if (arg.equals(">") || arg.equals("1>")) {
-                        redirectIndex2 = i;
-                        redirectStdout2 = true;
-                        appendRedirect2 = false;
-                        break;
-                    } else if (arg.equals(">>") || arg.equals("1>>")) {
-                        redirectIndex2 = i;
-                        redirectStdout2 = true;
-                        appendRedirect2 = true;
-                        break;
-                    } else if (arg.equals("2>")) {
-                        redirectIndex2 = i;
-                        redirectStderr2 = true;
-                        appendRedirect2 = false;
-                        break;
-                    } else if (arg.equals("2>>")) {
-                        redirectIndex2 = i;
-                        redirectStderr2 = true;
-                        appendRedirect2 = true;
-                        break;
-                    }
-                }
-                if (redirectIndex2 != -1 && redirectIndex2 + 1 < cmd2Args.size()) {
-                    redirectFile2 = cmd2Args.get(redirectIndex2 + 1);
-                    cmd2Args.remove(redirectIndex2 + 1);
-                    cmd2Args.remove(redirectIndex2);
-                }
-
-                if (cmd1Args.isEmpty() || cmd2Args.isEmpty()) {
+                if (hasEmptyCommand) {
                     System.err.println("Pipeline missing command");
                     continue;
                 }
 
-                String cmd1Name = cmd1Args.get(0);
-                String cmd2Name = cmd2Args.get(0);
+                java.util.List<PipelineCommand> pipelineCommands = new java.util.ArrayList<>();
+                for (java.util.List<String> cmdArgs : commandsArgs) {
+                    PipelineCommand plc = new PipelineCommand(new java.util.ArrayList<>(cmdArgs));
+                    int redirectIndex = -1;
+                    for (int i = 0; i < plc.args.size(); i++) {
+                        String arg = plc.args.get(i);
+                        if (arg.equals(">") || arg.equals("1>")) {
+                            redirectIndex = i;
+                            plc.redirectStdout = true;
+                            plc.appendRedirect = false;
+                            break;
+                        } else if (arg.equals(">>") || arg.equals("1>>")) {
+                            redirectIndex = i;
+                            plc.redirectStdout = true;
+                            plc.appendRedirect = true;
+                            break;
+                        } else if (arg.equals("2>")) {
+                            redirectIndex = i;
+                            plc.redirectStderr = true;
+                            plc.appendRedirect = false;
+                            break;
+                        } else if (arg.equals("2>>")) {
+                            redirectIndex = i;
+                            plc.redirectStderr = true;
+                            plc.appendRedirect = true;
+                            break;
+                        }
+                    }
+                    if (redirectIndex != -1 && redirectIndex + 1 < plc.args.size()) {
+                        plc.redirectFile = plc.args.get(redirectIndex + 1);
+                        plc.args.remove(redirectIndex + 1);
+                        plc.args.remove(redirectIndex);
+                    }
+                    pipelineCommands.add(plc);
+                }
 
-                String path1 = isBuiltin(cmd1Name) ? "" : getPath(cmd1Name);
-                String path2 = isBuiltin(cmd2Name) ? "" : getPath(cmd2Name);
-
-                if (path1 == null) {
-                    System.err.println(cmd1Name + ": command not found");
+                boolean hasEmptyCommandAfterRedirection = false;
+                for (PipelineCommand plc : pipelineCommands) {
+                    if (plc.args.isEmpty()) {
+                        hasEmptyCommandAfterRedirection = true;
+                        break;
+                    }
+                }
+                if (hasEmptyCommandAfterRedirection) {
+                    System.err.println("Pipeline missing command");
                     continue;
                 }
-                if (path2 == null) {
-                    System.err.println(cmd2Name + ": command not found");
+
+                boolean allResolved = true;
+                for (PipelineCommand plc : pipelineCommands) {
+                    String cmdName = plc.args.get(0);
+                    String path = isBuiltin(cmdName) ? "" : getPath(cmdName);
+                    if (path == null) {
+                        System.err.println(cmdName + ": command not found");
+                        allResolved = false;
+                        break;
+                    }
+                }
+                if (!allResolved) {
                     continue;
                 }
 
@@ -194,80 +199,63 @@ public class Main {
                     }
                     String classpath = System.getProperty("java.class.path");
 
-                    ProcessBuilder pb1;
-                    if (isBuiltin(cmd1Name)) {
-                        java.util.List<String> subshellCmd = new java.util.ArrayList<>();
-                        subshellCmd.add(javaBin);
-                        subshellCmd.add("-cp");
-                        subshellCmd.add(classpath);
-                        subshellCmd.add("Main");
-                        subshellCmd.add("--subshell");
-                        subshellCmd.addAll(cmd1Args);
-                        pb1 = new ProcessBuilder(subshellCmd);
-                    } else {
-                        pb1 = new ProcessBuilder(cmd1Args);
-                    }
-                    pb1.directory(new java.io.File(currentDir));
-                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-
-                    if (redirectStderr1 && redirectFile1 != null) {
-                        java.io.File file = new java.io.File(redirectFile1);
-                        if (!file.isAbsolute()) {
-                            file = new java.io.File(currentDir, redirectFile1);
-                        }
-                        if (appendRedirect1) {
-                            pb1.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                    java.util.List<ProcessBuilder> builders = new java.util.ArrayList<>();
+                    for (int k = 0; k < pipelineCommands.size(); k++) {
+                        PipelineCommand plc = pipelineCommands.get(k);
+                        String cmdName = plc.args.get(0);
+                        ProcessBuilder pb;
+                        if (isBuiltin(cmdName)) {
+                            java.util.List<String> subshellCmd = new java.util.ArrayList<>();
+                            subshellCmd.add(javaBin);
+                            subshellCmd.add("-cp");
+                            subshellCmd.add(classpath);
+                            subshellCmd.add("Main");
+                            subshellCmd.add("--subshell");
+                            subshellCmd.addAll(plc.args);
+                            pb = new ProcessBuilder(subshellCmd);
                         } else {
-                            pb1.redirectError(file);
+                            pb = new ProcessBuilder(plc.args);
                         }
-                    } else {
-                        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    }
+                        pb.directory(new java.io.File(currentDir));
 
-                    ProcessBuilder pb2;
-                    if (isBuiltin(cmd2Name)) {
-                        java.util.List<String> subshellCmd = new java.util.ArrayList<>();
-                        subshellCmd.add(javaBin);
-                        subshellCmd.add("-cp");
-                        subshellCmd.add(classpath);
-                        subshellCmd.add("Main");
-                        subshellCmd.add("--subshell");
-                        subshellCmd.addAll(cmd2Args);
-                        pb2 = new ProcessBuilder(subshellCmd);
-                    } else {
-                        pb2 = new ProcessBuilder(cmd2Args);
-                    }
-                    pb2.directory(new java.io.File(currentDir));
-
-                    if (redirectStdout2 && redirectFile2 != null) {
-                        java.io.File file = new java.io.File(redirectFile2);
-                        if (!file.isAbsolute()) {
-                            file = new java.io.File(currentDir, redirectFile2);
+                        if (k == 0) {
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         }
-                        if (appendRedirect2) {
-                            pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+
+                        if (k == pipelineCommands.size() - 1) {
+                            if (plc.redirectStdout && plc.redirectFile != null) {
+                                java.io.File file = new java.io.File(plc.redirectFile);
+                                if (!file.isAbsolute()) {
+                                    file = new java.io.File(currentDir, plc.redirectFile);
+                                }
+                                if (plc.appendRedirect) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectOutput(file);
+                                }
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                        }
+
+                        if (plc.redirectStderr && plc.redirectFile != null) {
+                            java.io.File file = new java.io.File(plc.redirectFile);
+                            if (!file.isAbsolute()) {
+                                file = new java.io.File(currentDir, plc.redirectFile);
+                            }
+                            if (plc.appendRedirect) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                            } else {
+                                pb.redirectError(file);
+                            }
                         } else {
-                            pb2.redirectOutput(file);
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
-                    } else {
-                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+                        builders.add(pb);
                     }
 
-                    if (redirectStderr2 && redirectFile2 != null) {
-                        java.io.File file = new java.io.File(redirectFile2);
-                        if (!file.isAbsolute()) {
-                            file = new java.io.File(currentDir, redirectFile2);
-                        }
-                        if (appendRedirect2) {
-                            pb2.redirectError(ProcessBuilder.Redirect.appendTo(file));
-                        } else {
-                            pb2.redirectError(file);
-                        }
-                    } else {
-                        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    }
-
-                    java.util.List<Process> processes = ProcessBuilder.startPipeline(java.util.Arrays.asList(pb1, pb2));
+                    java.util.List<Process> processes = ProcessBuilder.startPipeline(builders);
 
                     if (runInBackground) {
                         int jobNo;
