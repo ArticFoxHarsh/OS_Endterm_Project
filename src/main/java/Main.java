@@ -82,6 +82,184 @@ public class Main {
                 continue;
             }
 
+            // Check for Pipeline
+            int pipeIndex = argsList.indexOf("|");
+            if (pipeIndex != -1) {
+                java.util.List<String> cmd1Args = new java.util.ArrayList<>(argsList.subList(0, pipeIndex));
+                java.util.List<String> cmd2Args = new java.util.ArrayList<>(argsList.subList(pipeIndex + 1, argsList.size()));
+
+                String redirectFile1 = null;
+                boolean appendRedirect1 = false;
+                boolean redirectStderr1 = false;
+                boolean redirectStdout1 = false;
+                int redirectIndex1 = -1;
+                for (int i = 0; i < cmd1Args.size(); i++) {
+                    String arg = cmd1Args.get(i);
+                    if (arg.equals(">") || arg.equals("1>")) {
+                        redirectIndex1 = i;
+                        redirectStdout1 = true;
+                        appendRedirect1 = false;
+                        break;
+                    } else if (arg.equals(">>") || arg.equals("1>>")) {
+                        redirectIndex1 = i;
+                        redirectStdout1 = true;
+                        appendRedirect1 = true;
+                        break;
+                    } else if (arg.equals("2>")) {
+                        redirectIndex1 = i;
+                        redirectStderr1 = true;
+                        appendRedirect1 = false;
+                        break;
+                    } else if (arg.equals("2>>")) {
+                        redirectIndex1 = i;
+                        redirectStderr1 = true;
+                        appendRedirect1 = true;
+                        break;
+                    }
+                }
+                if (redirectIndex1 != -1 && redirectIndex1 + 1 < cmd1Args.size()) {
+                    redirectFile1 = cmd1Args.get(redirectIndex1 + 1);
+                    cmd1Args.remove(redirectIndex1 + 1);
+                    cmd1Args.remove(redirectIndex1);
+                }
+
+                String redirectFile2 = null;
+                boolean appendRedirect2 = false;
+                boolean redirectStderr2 = false;
+                boolean redirectStdout2 = false;
+                int redirectIndex2 = -1;
+                for (int i = 0; i < cmd2Args.size(); i++) {
+                    String arg = cmd2Args.get(i);
+                    if (arg.equals(">") || arg.equals("1>")) {
+                        redirectIndex2 = i;
+                        redirectStdout2 = true;
+                        appendRedirect2 = false;
+                        break;
+                    } else if (arg.equals(">>") || arg.equals("1>>")) {
+                        redirectIndex2 = i;
+                        redirectStdout2 = true;
+                        appendRedirect2 = true;
+                        break;
+                    } else if (arg.equals("2>")) {
+                        redirectIndex2 = i;
+                        redirectStderr2 = true;
+                        appendRedirect2 = false;
+                        break;
+                    } else if (arg.equals("2>>")) {
+                        redirectIndex2 = i;
+                        redirectStderr2 = true;
+                        appendRedirect2 = true;
+                        break;
+                    }
+                }
+                if (redirectIndex2 != -1 && redirectIndex2 + 1 < cmd2Args.size()) {
+                    redirectFile2 = cmd2Args.get(redirectIndex2 + 1);
+                    cmd2Args.remove(redirectIndex2 + 1);
+                    cmd2Args.remove(redirectIndex2);
+                }
+
+                if (cmd1Args.isEmpty() || cmd2Args.isEmpty()) {
+                    System.err.println("Pipeline missing command");
+                    continue;
+                }
+
+                String cmd1Name = cmd1Args.get(0);
+                String cmd2Name = cmd2Args.get(0);
+
+                String path1 = getPath(cmd1Name);
+                String path2 = getPath(cmd2Name);
+
+                if (path1 == null) {
+                    System.err.println(cmd1Name + ": command not found");
+                    continue;
+                }
+                if (path2 == null) {
+                    System.err.println(cmd2Name + ": command not found");
+                    continue;
+                }
+
+                try {
+                    ProcessBuilder pb1 = new ProcessBuilder(cmd1Args);
+                    pb1.directory(new java.io.File(currentDir));
+                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+                    if (redirectStderr1 && redirectFile1 != null) {
+                        java.io.File file = new java.io.File(redirectFile1);
+                        if (!file.isAbsolute()) {
+                            file = new java.io.File(currentDir, redirectFile1);
+                        }
+                        if (appendRedirect1) {
+                            pb1.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb1.redirectError(file);
+                        }
+                    } else {
+                        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    ProcessBuilder pb2 = new ProcessBuilder(cmd2Args);
+                    pb2.directory(new java.io.File(currentDir));
+
+                    if (redirectStdout2 && redirectFile2 != null) {
+                        java.io.File file = new java.io.File(redirectFile2);
+                        if (!file.isAbsolute()) {
+                            file = new java.io.File(currentDir, redirectFile2);
+                        }
+                        if (appendRedirect2) {
+                            pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb2.redirectOutput(file);
+                        }
+                    } else {
+                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    if (redirectStderr2 && redirectFile2 != null) {
+                        java.io.File file = new java.io.File(redirectFile2);
+                        if (!file.isAbsolute()) {
+                            file = new java.io.File(currentDir, redirectFile2);
+                        }
+                        if (appendRedirect2) {
+                            pb2.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb2.redirectError(file);
+                        }
+                    } else {
+                        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    java.util.List<Process> processes = ProcessBuilder.startPipeline(java.util.Arrays.asList(pb1, pb2));
+
+                    if (runInBackground) {
+                        int jobNo;
+                        if (jobsList.isEmpty()) {
+                            jobNo = 1;
+                        } else {
+                            int maxJobNo = 0;
+                            for (BackgroundJob job : jobsList) {
+                                if (job.jobNo > maxJobNo) {
+                                    maxJobNo = job.jobNo;
+                                }
+                            }
+                            jobNo = maxJobNo + 1;
+                        }
+                        String jobCommand = input.trim();
+                        if (jobCommand.endsWith("&")) {
+                            jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
+                        }
+                        Process lastProcess = processes.get(processes.size() - 1);
+                        jobsList.add(new BackgroundJob(jobNo, lastProcess.pid(), jobCommand, lastProcess));
+                        System.out.println("[" + jobNo + "] " + lastProcess.pid());
+                    } else {
+                        Process lastProcess = processes.get(processes.size() - 1);
+                        lastProcess.waitFor();
+                    }
+                } catch (Exception e) {
+                    System.err.println("Error executing pipeline: " + e.getMessage());
+                }
+                continue;
+            }
+
             // Parse Redirection Operators
             String redirectFile = null;
             boolean appendRedirect = false;
@@ -361,6 +539,13 @@ public class Main {
     }
 
     private static String getPath(String command) {
+        if (command.contains("/") || command.contains("\\")) {
+            java.io.File file = new java.io.File(command);
+            if (file.exists() && file.isFile() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+            return null;
+        }
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) {
             return null;
