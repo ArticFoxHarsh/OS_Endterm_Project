@@ -1,6 +1,8 @@
 import java.util.Scanner;
 
 public class Main {
+    private static int nextJobNumber = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
@@ -8,6 +10,15 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
             java.util.List<String> argsList = parseCommandLine(input);
+            if (argsList.isEmpty()) {
+                continue;
+            }
+
+            boolean runInBackground = false;
+            if (argsList.get(argsList.size() - 1).equals("&")) {
+                runInBackground = true;
+                argsList.remove(argsList.size() - 1);
+            }
             if (argsList.isEmpty()) {
                 continue;
             }
@@ -184,7 +195,12 @@ public class Main {
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
                             Process process = pb.start();
-                            process.waitFor();
+                            if (runInBackground) {
+                                int jobNo = nextJobNumber++;
+                                System.out.println("[" + jobNo + "] " + process.pid());
+                            } else {
+                                process.waitFor();
+                            }
                         } catch (Exception e) {
                             System.err.println(command + ": command not found");
                         }
