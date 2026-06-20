@@ -21,10 +21,52 @@ public class Main {
 
     private static java.util.List<BackgroundJob> jobsList = new java.util.ArrayList<>();
 
+    private static void reapJobs(boolean printAll) {
+        java.util.List<Integer> transitionedJobNumbers = new java.util.ArrayList<>();
+        for (BackgroundJob job : jobsList) {
+            if (job.status.equals("Running") && !job.process.isAlive()) {
+                job.status = "Done";
+                transitionedJobNumbers.add(job.jobNo);
+            }
+        }
+
+        if (!printAll && transitionedJobNumbers.isEmpty()) {
+            return;
+        }
+
+        for (int i = 0; i < jobsList.size(); i++) {
+            BackgroundJob job = jobsList.get(i);
+            boolean shouldPrint = printAll || transitionedJobNumbers.contains(job.jobNo);
+            if (shouldPrint) {
+                char marker = ' ';
+                if (i == jobsList.size() - 1) {
+                    marker = '+';
+                } else if (i == jobsList.size() - 2) {
+                    marker = '-';
+                }
+                String statusStr = String.format("%-24s", job.status);
+                String cmdToPrint = job.command;
+                if (job.status.equals("Running")) {
+                    cmdToPrint += " &";
+                }
+                System.out.println("[" + job.jobNo + "]" + marker + "  " + statusStr + cmdToPrint);
+            }
+        }
+
+        java.util.List<BackgroundJob> remainingJobs = new java.util.ArrayList<>();
+        for (BackgroundJob job : jobsList) {
+            if (!job.status.equals("Done")) {
+                remainingJobs.add(job);
+            }
+        }
+        jobsList = remainingJobs;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
         while (true) {
+            reapJobs(false);
             System.out.print("$ ");
             String input = scanner.nextLine();
             java.util.List<String> argsList = parseCommandLine(input);
@@ -161,33 +203,7 @@ public class Main {
                         }
                     }
                 } else if (command.equals("jobs")) {
-                    for (BackgroundJob job : jobsList) {
-                        if (job.status.equals("Running") && !job.process.isAlive()) {
-                            job.status = "Done";
-                        }
-                    }
-                    for (int i = 0; i < jobsList.size(); i++) {
-                        char marker = ' ';
-                        if (i == jobsList.size() - 1) {
-                            marker = '+';
-                        } else if (i == jobsList.size() - 2) {
-                            marker = '-';
-                        }
-                        BackgroundJob job = jobsList.get(i);
-                        String statusStr = String.format("%-24s", job.status);
-                        String cmdToPrint = job.command;
-                        if (job.status.equals("Running")) {
-                            cmdToPrint += " &";
-                        }
-                        System.out.println("[" + job.jobNo + "]" + marker + "  " + statusStr + cmdToPrint);
-                    }
-                    java.util.List<BackgroundJob> remainingJobs = new java.util.ArrayList<>();
-                    for (BackgroundJob job : jobsList) {
-                        if (!job.status.equals("Done")) {
-                            remainingJobs.add(job);
-                        }
-                    }
-                    jobsList = remainingJobs;
+                    reapJobs(true);
                 } else {
                     String path = getPath(command);
                     if (path != null) {
