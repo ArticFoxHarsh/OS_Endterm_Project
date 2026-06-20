@@ -63,6 +63,13 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("--subshell")) {
+            String[] subshellParts = new String[args.length - 1];
+            System.arraycopy(args, 1, subshellParts, 0, subshellParts.length);
+            executeSubshellCommand(subshellParts);
+            return;
+        }
+
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
         while (true) {
@@ -167,8 +174,8 @@ public class Main {
                 String cmd1Name = cmd1Args.get(0);
                 String cmd2Name = cmd2Args.get(0);
 
-                String path1 = getPath(cmd1Name);
-                String path2 = getPath(cmd2Name);
+                String path1 = isBuiltin(cmd1Name) ? "" : getPath(cmd1Name);
+                String path2 = isBuiltin(cmd2Name) ? "" : getPath(cmd2Name);
 
                 if (path1 == null) {
                     System.err.println(cmd1Name + ": command not found");
@@ -180,7 +187,26 @@ public class Main {
                 }
 
                 try {
-                    ProcessBuilder pb1 = new ProcessBuilder(cmd1Args);
+                    String javaHome = System.getProperty("java.home");
+                    String javaBin = javaHome + java.io.File.separator + "bin" + java.io.File.separator + "java";
+                    if (System.getProperty("os.name").toLowerCase().contains("win")) {
+                        javaBin += ".exe";
+                    }
+                    String classpath = System.getProperty("java.class.path");
+
+                    ProcessBuilder pb1;
+                    if (isBuiltin(cmd1Name)) {
+                        java.util.List<String> subshellCmd = new java.util.ArrayList<>();
+                        subshellCmd.add(javaBin);
+                        subshellCmd.add("-cp");
+                        subshellCmd.add(classpath);
+                        subshellCmd.add("Main");
+                        subshellCmd.add("--subshell");
+                        subshellCmd.addAll(cmd1Args);
+                        pb1 = new ProcessBuilder(subshellCmd);
+                    } else {
+                        pb1 = new ProcessBuilder(cmd1Args);
+                    }
                     pb1.directory(new java.io.File(currentDir));
                     pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
@@ -198,7 +224,19 @@ public class Main {
                         pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
 
-                    ProcessBuilder pb2 = new ProcessBuilder(cmd2Args);
+                    ProcessBuilder pb2;
+                    if (isBuiltin(cmd2Name)) {
+                        java.util.List<String> subshellCmd = new java.util.ArrayList<>();
+                        subshellCmd.add(javaBin);
+                        subshellCmd.add("-cp");
+                        subshellCmd.add(classpath);
+                        subshellCmd.add("Main");
+                        subshellCmd.add("--subshell");
+                        subshellCmd.addAll(cmd2Args);
+                        pb2 = new ProcessBuilder(subshellCmd);
+                    } else {
+                        pb2 = new ProcessBuilder(cmd2Args);
+                    }
                     pb2.directory(new java.io.File(currentDir));
 
                     if (redirectStdout2 && redirectFile2 != null) {
@@ -559,5 +597,67 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static boolean isBuiltin(String command) {
+        return java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs").contains(command);
+    }
+
+    private static void executeSubshellCommand(String[] parts) {
+        String command = parts[0];
+        if (command.equals("exit")) {
+            System.exit(0);
+        } else if (command.equals("echo")) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 1; i < parts.length; i++) {
+                if (i > 1) sb.append(" ");
+                sb.append(parts[i]);
+            }
+            System.out.println(sb.toString());
+        } else if (command.equals("pwd")) {
+            try {
+                System.out.println(new java.io.File(".").getCanonicalPath());
+            } catch (Exception e) {
+                System.out.println(System.getProperty("user.dir"));
+            }
+        } else if (command.equals("cd")) {
+            // cd has no output, does nothing in subshell
+        } else if (command.equals("type")) {
+            if (parts.length < 2) {
+                System.err.println("type: missing operand");
+            } else {
+                String arg = parts[1];
+                java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs");
+                if (builtins.contains(arg)) {
+                    System.out.println(arg + " is a shell builtin");
+                } else {
+                    String path = getPath(arg);
+                    if (path != null) {
+                        System.out.println(arg + " is " + path);
+                    } else {
+                        System.out.println(arg + ": not found");
+                    }
+                }
+            }
+        } else if (command.equals("jobs")) {
+            // jobs in subshell
+        } else {
+            String path = getPath(command);
+            if (path != null) {
+                try {
+                    java.util.List<String> commandList = java.util.Arrays.asList(parts);
+                    ProcessBuilder pb = new ProcessBuilder(commandList);
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    Process process = pb.start();
+                    process.waitFor();
+                } catch (Exception e) {
+                    System.err.println(command + ": command not found");
+                }
+            } else {
+                System.err.println(command + ": command not found");
+            }
+        }
     }
 }
