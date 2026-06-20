@@ -1,7 +1,6 @@
 import java.util.Scanner;
 
 public class Main {
-    private static int nextJobNumber = 1;
 
     static class BackgroundJob {
         int jobNo;
@@ -256,7 +255,18 @@ public class Main {
 
                             Process process = pb.start();
                             if (runInBackground) {
-                                int jobNo = nextJobNumber++;
+                                int jobNo;
+                                if (jobsList.isEmpty()) {
+                                    jobNo = 1;
+                                } else {
+                                    int maxJobNo = 0;
+                                    for (BackgroundJob job : jobsList) {
+                                        if (job.jobNo > maxJobNo) {
+                                            maxJobNo = job.jobNo;
+                                        }
+                                    }
+                                    jobNo = maxJobNo + 1;
+                                }
                                 String jobCommand = input.trim();
                                 if (jobCommand.endsWith("&")) {
                                     jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
