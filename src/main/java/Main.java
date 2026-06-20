@@ -539,7 +539,7 @@ public class Main {
     }
 
     private static String getPath(String command) {
-        if (command.contains("/") || command.contains("\\")) {
+        if (command.contains("/") || (System.getProperty("os.name").toLowerCase().contains("win") && command.contains("\\"))) {
             java.io.File file = new java.io.File(command);
             if (file.exists() && file.isFile() && file.canExecute()) {
                 return file.getAbsolutePath();
