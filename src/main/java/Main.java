@@ -161,22 +161,33 @@ public class Main {
                         }
                     }
                 } else if (command.equals("jobs")) {
-                    java.util.List<BackgroundJob> activeJobs = new java.util.ArrayList<>();
                     for (BackgroundJob job : jobsList) {
-                        if (job.process.isAlive()) {
-                            activeJobs.add(job);
+                        if (job.status.equals("Running") && !job.process.isAlive()) {
+                            job.status = "Done";
                         }
                     }
-                    for (int i = 0; i < activeJobs.size(); i++) {
+                    for (int i = 0; i < jobsList.size(); i++) {
                         char marker = ' ';
-                        if (i == activeJobs.size() - 1) {
+                        if (i == jobsList.size() - 1) {
                             marker = '+';
-                        } else if (i == activeJobs.size() - 2) {
+                        } else if (i == jobsList.size() - 2) {
                             marker = '-';
                         }
-                        String statusStr = String.format("%-24s", activeJobs.get(i).status);
-                        System.out.println("[" + activeJobs.get(i).jobNo + "]" + marker + "  " + statusStr + activeJobs.get(i).command);
+                        BackgroundJob job = jobsList.get(i);
+                        String statusStr = String.format("%-24s", job.status);
+                        String cmdToPrint = job.command;
+                        if (job.status.equals("Running")) {
+                            cmdToPrint += " &";
+                        }
+                        System.out.println("[" + job.jobNo + "]" + marker + "  " + statusStr + cmdToPrint);
                     }
+                    java.util.List<BackgroundJob> remainingJobs = new java.util.ArrayList<>();
+                    for (BackgroundJob job : jobsList) {
+                        if (!job.status.equals("Done")) {
+                            remainingJobs.add(job);
+                        }
+                    }
+                    jobsList = remainingJobs;
                 } else {
                     String path = getPath(command);
                     if (path != null) {
@@ -231,8 +242,8 @@ public class Main {
                             if (runInBackground) {
                                 int jobNo = nextJobNumber++;
                                 String jobCommand = input.trim();
-                                if (!jobCommand.endsWith("&")) {
-                                    jobCommand += " &";
+                                if (jobCommand.endsWith("&")) {
+                                    jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
                                 }
                                 jobsList.add(new BackgroundJob(jobNo, process.pid(), jobCommand, process));
                                 System.out.println("[" + jobNo + "] " + process.pid());
