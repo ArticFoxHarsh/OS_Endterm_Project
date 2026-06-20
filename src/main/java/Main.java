@@ -119,7 +119,7 @@ public class Main {
                         System.err.println("type: missing operand");
                     } else {
                         String arg = parts[1];
-                        java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd");
+                        java.util.List<String> builtins = java.util.Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs");
                         if (builtins.contains(arg)) {
                             System.out.println(arg + " is a shell builtin");
                         } else {
@@ -131,6 +131,8 @@ public class Main {
                             }
                         }
                     }
+                } else if (command.equals("jobs")) {
+                    // Empty implementation for now - no output
                 } else {
                     String path = getPath(command);
                     if (path != null) {
