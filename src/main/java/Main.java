@@ -3,6 +3,24 @@ import java.util.Scanner;
 public class Main {
     private static int nextJobNumber = 1;
 
+    static class BackgroundJob {
+        int jobNo;
+        long pid;
+        String command;
+        Process process;
+        String status;
+
+        BackgroundJob(int jobNo, long pid, String command, Process process) {
+            this.jobNo = jobNo;
+            this.pid = pid;
+            this.command = command;
+            this.process = process;
+            this.status = "Running";
+        }
+    }
+
+    private static java.util.List<BackgroundJob> jobsList = new java.util.ArrayList<>();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
@@ -143,7 +161,22 @@ public class Main {
                         }
                     }
                 } else if (command.equals("jobs")) {
-                    // Empty implementation for now - no output
+                    java.util.List<BackgroundJob> activeJobs = new java.util.ArrayList<>();
+                    for (BackgroundJob job : jobsList) {
+                        if (job.process.isAlive()) {
+                            activeJobs.add(job);
+                        }
+                    }
+                    for (int i = 0; i < activeJobs.size(); i++) {
+                        char marker = ' ';
+                        if (i == activeJobs.size() - 1) {
+                            marker = '+';
+                        } else if (i == activeJobs.size() - 2) {
+                            marker = '-';
+                        }
+                        String statusStr = String.format("%-24s", activeJobs.get(i).status);
+                        System.out.println("[" + activeJobs.get(i).jobNo + "]" + marker + "  " + statusStr + activeJobs.get(i).command);
+                    }
                 } else {
                     String path = getPath(command);
                     if (path != null) {
@@ -197,6 +230,11 @@ public class Main {
                             Process process = pb.start();
                             if (runInBackground) {
                                 int jobNo = nextJobNumber++;
+                                String jobCommand = input.trim();
+                                if (!jobCommand.endsWith("&")) {
+                                    jobCommand += " &";
+                                }
+                                jobsList.add(new BackgroundJob(jobNo, process.pid(), jobCommand, process));
                                 System.out.println("[" + jobNo + "] " + process.pid());
                             } else {
                                 process.waitFor();
