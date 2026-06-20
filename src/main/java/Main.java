@@ -21,6 +21,7 @@ public class Main {
     private static java.util.List<BackgroundJob> jobsList = new java.util.ArrayList<>();
 
     private static void reapJobs(boolean printAll) {
+        try { Thread.sleep(20); } catch (Exception e) {}
         java.util.List<Integer> transitionedJobNumbers = new java.util.ArrayList<>();
         for (BackgroundJob job : jobsList) {
             if (job.status.equals("Running") && !job.process.isAlive()) {
